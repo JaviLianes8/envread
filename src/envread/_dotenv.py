@@ -17,10 +17,10 @@ import os
 import re
 import sys
 from collections.abc import Mapping
-from pathlib import Path
 
 from ._dotenv_value import Expand, parse_value
 from ._errors import DotenvError
+from ._textfile import MAX_INPUT, read_text
 
 _LINE = re.compile(r"\s*(?:export\s+)?(?P<key>[^=#\s'\"]+)\s*(?:=(?P<rest>.*))?")
 _WINDOWS_MAX = 32767
@@ -50,11 +50,20 @@ def _entries(text: str, path: str | None) -> list[tuple[int, str, str, bool]]:
 def _resolve(
     text: str, path: str | None, environ: Mapping[str, str], file_first: bool
 ) -> dict[str, str]:
+    if len(text) > MAX_INPUT:
+        raise DotenvError("input exceeds 16777216 characters", 1, path)
     values: dict[str, str] = {}
+    total = 0
     for number, key, raw, expandable in _entries(text, path):
         lookup = Expand(values, environ, file_first)
         try:
-            values[key] = lookup.expand(raw) if expandable else raw
+            value = lookup.expand(raw) if expandable else raw
+            if len(value) > 1_048_576:
+                raise ValueError("expanded value exceeds 1048576 characters")
+            total += len(key) + len(value)
+            if total > 8_388_608:
+                raise ValueError("assignments exceed 8388608 characters")
+            values[key] = value
         except ValueError as exc:
             raise DotenvError(str(exc), number, path) from None
     return values
@@ -62,6 +71,9 @@ def _resolve(
 
 def parse_dotenv(text: str, environ: Mapping[str, str] | None = None) -> dict[str, str]:
     """Parse ``.env`` text into a dict, like python-dotenv's ``dotenv_values``.
+
+    >>> parse_dotenv("PORT=42", environ={})
+    {'PORT': '42'}
 
     ``${NAME}`` resolves against earlier keys in the text first, then ``environ``
     (``os.environ`` by default); an unknown name expands to ``""``.
@@ -72,34 +84,59 @@ def parse_dotenv(text: str, environ: Mapping[str, str] | None = None) -> dict[st
 def read_dotenv(
     path: str | os.PathLike[str], environ: Mapping[str, str] | None = None
 ) -> dict[str, str]:
-    """Read and parse a UTF-8 ``.env`` file without touching the environment."""
-    text = Path(path).read_text(encoding="utf-8-sig")
+    """Read and parse a UTF-8 ``.env`` file without touching the environment.
+
+    >>> from pathlib import Path
+    >>> from tempfile import TemporaryDirectory
+    >>> with TemporaryDirectory() as tmp:
+    ...     cfg = Path(tmp) / "settings.txt"
+    ...     _ = cfg.write_text("COUNT=2", encoding="utf-8")
+    ...     read_dotenv(cfg, environ={})
+    {'COUNT': '2'}
+    """
+    text = read_text(path)
     return _resolve(text, os.fspath(path), os.environ if environ is None else environ, True)
 
 
 def load_dotenv(path: str | os.PathLike[str], *, override: bool = False) -> dict[str, str]:
     """Copy the variables of a ``.env`` file into ``os.environ``; return what was set.
 
+    >>> from pathlib import Path
+    >>> from tempfile import TemporaryDirectory
+    >>> from unittest.mock import patch
+    >>> with TemporaryDirectory() as tmp, patch.object(os, "environ", {}):
+    ...     cfg = Path(tmp) / "settings.txt"
+    ...     _ = cfg.write_text("COUNT=2", encoding="utf-8")
+    ...     load_dotenv(cfg)
+    {'COUNT': '2'}
+
     Like python-dotenv, variables that are already set win unless ``override=True``,
     and the same precedence applies to ``${NAME}`` expansion. On Windows an entry
-    whose ``NAME=value`` exceeds 32,767 characters cannot be stored in the process
+    whose ``NAME=value`` exceeds 32,767 UTF-16 code units cannot be stored in the process
     environment, so it raises :class:`DotenvError` before anything is written.
     """
     name = os.fspath(path)
-    text = Path(path).read_text(encoding="utf-8-sig")
+    text = read_text(path)
     values = _resolve(text, name, os.environ, override)
-    chosen = {k: v for k, v in values.items() if override or k not in os.environ}
-    if sys.platform == "win32":
-        lines = {key: number for number, key, *_ in _entries(text, name)}
-        for key, value in chosen.items():
-            if len(key) + 1 + len(value) > _WINDOWS_MAX:
-                reason = f"{key} is longer than the 32767 characters Windows allows"
-                raise DotenvError(reason, lines[key], name)
+    lines = {key: number for number, key, *_ in _entries(text, name)}
+    chosen: dict[str, str] = {}
+    for key, value in values.items():
+        if "\0" in key:
+            raise DotenvError("variable name contains a null character", lines[key], name)
+        if not override and key in os.environ:
+            continue
+        if "\0" in value:
+            raise DotenvError("variable value contains a null character", lines[key], name)
+        if sys.platform == "win32":
+            units = len((key + "=" + value).encode("utf-16-le", "surrogatepass")) // 2
+            if units > _WINDOWS_MAX:
+                raise DotenvError("entry exceeds 32767 UTF-16 code units", lines[key], name)
+        chosen[key] = value
     os.environ.update(chosen)
     return chosen
 
 
 def read_layer(path: str | os.PathLike[str]) -> dict[str, str]:
     """Parse a file the way :func:`load_dotenv` would see it, without writing anything."""
-    text = Path(path).read_text(encoding="utf-8-sig")
+    text = read_text(path)
     return _resolve(text, os.fspath(path), os.environ, False)

@@ -33,7 +33,16 @@ def installed(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Return the venv directory with the freshly built wheel installed."""
     dist = tmp_path_factory.mktemp("dist")
     subprocess.run(
-        [sys.executable, "-m", "build", "--wheel", "--outdir", str(dist), str(PROJECT_ROOT)],
+        [
+            sys.executable,
+            "-m",
+            "build",
+            "--no-isolation",
+            "--wheel",
+            "--outdir",
+            str(dist),
+            str(PROJECT_ROOT),
+        ],
         check=True,
         capture_output=True,
         timeout=600,
@@ -74,7 +83,7 @@ def test_the_wheel_installs_the_console_script(installed: Path) -> None:
     assert _bin(installed, "envread").is_file()
     result = _run(installed, {}, "--version")
     assert result.returncode == 0
-    assert result.stdout.strip() == "envread 0.2.0"
+    assert result.stdout.strip() == "envread 1.0.0"
 
 
 def test_installed_check_passes_and_fails_on_real_environments(
@@ -148,4 +157,4 @@ def test_installed_library_reads_a_crafted_environment(installed: Path) -> None:
         timeout=120,
     )
     assert result.returncode == 0, result.stderr
-    assert result.stdout.split() == ["0.2.0", "8080", "***"]
+    assert result.stdout.split() == ["1.0.0", "8080", "***"]

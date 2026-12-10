@@ -28,7 +28,6 @@ CORPUS = [
     'J="a" # comment',
     "K=$A",
     "N=  lead",
-    "C= #x",
     "C='a\\'b'",
     'C="a\\nb\\\\c\\\'d\\$e"',
     "A=1\nC=${A}",
@@ -160,3 +159,9 @@ def test_load_dotenv_refuses_entries_windows_cannot_store(
     fits = "x" * (32767 - len("TDE_BIG="))
     path.write_text(f"TDE_BIG={fits}\n", encoding="utf-8")
     assert load_dotenv(path) == {"TDE_BIG": fits}
+
+
+def test_comment_after_equal_follows_a_literal_space() -> None:
+    assert parse_dotenv("C= #note", environ={}) == {"C": ""}
+    assert parse_dotenv("C=#note", environ={}) == {"C": "#note"}
+    assert parse_dotenv('C=" #note"', environ={}) == {"C": " #note"}

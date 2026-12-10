@@ -24,6 +24,9 @@ class Env(RichGetters):
     and no ``required=`` the result is non-optional and a missing variable raises;
     passing ``None`` or ``required=False`` widens the result to include ``None``.
     ``secret=True`` keeps the value out of any error message.
+
+    >>> Env({"PORT": "42"}).int("PORT")
+    42
     """
 
     @overload

@@ -8,10 +8,10 @@ default), or ``choice:A,B,C`` (exactly one of the listed words).
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from ._check import VarSpec
+from ._diagnostics import excerpt
 from ._parsers import parse_list
+from ._textfile import read_text
 from ._types import NAMED, Parser, choice_parser, parse_secret
 
 TYPE_HELP = "str, int, float, bool, decimal, path, duration, json, list[:SEP], choice:A,B"
@@ -35,7 +35,7 @@ def parse_type(token: str) -> tuple[Parser, str]:
         return choice_parser(choices), "choice"
     if not argument and kind in NAMED:
         return NAMED[kind], kind
-    raise SpecError(f"unknown type {token!r}; expected one of {TYPE_HELP}")
+    raise SpecError(f"unknown type; expected one of {TYPE_HELP}")
 
 
 def parse_spec(text: str, source: str = "spec") -> list[VarSpec]:
@@ -48,7 +48,7 @@ def parse_spec(text: str, source: str = "spec") -> list[VarSpec]:
         try:
             specs.append(_line(words))
         except SpecError as exc:
-            raise SpecError(f"{source}:{number}: {exc}") from None
+            raise SpecError(f"{excerpt(source, 180)}:{number}: {excerpt(str(exc))}") from None
     return specs
 
 
@@ -56,9 +56,8 @@ def _line(words: list[str]) -> VarSpec:
     if len(words) < 2:
         raise SpecError("expected NAME TYPE [optional] [secret]")
     name, token, *flags = words
-    unknown = [flag for flag in flags if flag not in _FLAGS]
-    if unknown:
-        raise SpecError(f"unknown flag {unknown[0]!r}; expected optional or secret")
+    if any(flag not in _FLAGS for flag in flags):
+        raise SpecError("unknown flag; expected optional or secret")
     parser: Parser
     if token == "secret":
         parser, type_name = parse_secret, "secret"
@@ -75,4 +74,4 @@ def _line(words: list[str]) -> VarSpec:
 
 
 def read_spec(path: str) -> list[VarSpec]:
-    return parse_spec(Path(path).read_text(encoding="utf-8-sig"), path)
+    return parse_spec(read_text(path), path)

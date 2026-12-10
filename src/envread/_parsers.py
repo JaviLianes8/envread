@@ -12,7 +12,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, TypeVar
 
-from ._errors import InvalidEnvError
+from ._errors import InvalidEnvError, safe_invalid
 
 # Same words as the DEFAULT vocabulary of the sibling library boolish, matched after
 # trimming and lower-casing.
@@ -46,7 +46,7 @@ def parse_bool(name: str, raw: str) -> bool:
         return True
     if value in FALSE_WORDS:
         return False
-    raise InvalidEnvError(
+    raise safe_invalid(
         name,
         raw,
         "boolean",
@@ -60,13 +60,13 @@ def parse_decimal(name: str, raw: str) -> Decimal:
     except InvalidOperation:
         raise InvalidEnvError(name, raw, "decimal") from None
     if not value.is_finite():
-        raise InvalidEnvError(name, raw, "decimal", "must be a finite number")
+        raise safe_invalid(name, raw, "decimal", "must be a finite number")
     return value
 
 
 def parse_path(name: str, raw: str) -> Path:
     if not raw.strip():
-        raise InvalidEnvError(name, raw, "path", "must not be empty")
+        raise safe_invalid(name, raw, "path", "must not be empty")
     return Path(raw)
 
 
@@ -86,10 +86,10 @@ def parse_json(name: str, raw: str) -> Any:
         return _json.loads(raw)
     except _json.JSONDecodeError as exc:
         reason = f"{exc.msg} at line {exc.lineno} column {exc.colno}"
-        raise InvalidEnvError(name, raw, "JSON", reason) from None
+        raise safe_invalid(name, raw, "JSON", reason) from None
     except (ValueError, RecursionError):
         # Integers past the digit limit and pathologically deep nesting land here.
-        raise InvalidEnvError(name, raw, "JSON", "too large or too deeply nested") from None
+        raise safe_invalid(name, raw, "JSON", "too large or too deeply nested") from None
 
 
 def parse_enum(name: str, raw: str, enum_type: type[E]) -> E:

@@ -23,7 +23,7 @@ timeout = env.duration("TIMEOUT", None)  # "90", "250ms", "1h30m" -> timedelta
 api_key = env.secret("API_KEY")  # Secret: prints as ***
 ```
 
-Every getter takes the same arguments and the static type follows the call:
+Getters share the same default and required rules. The static type follows the call:
 
 | call | type | when unset |
 | --- | --- | --- |
@@ -98,12 +98,12 @@ so `var()` is treated like `field()`.
 
 ## Secrets
 
-`secret=True` on any getter, `var(secret=True)`, or a `Secret` annotation keeps the
+`secret=True` on getters that accept it, `var(secret=True)`, or a `Secret` annotation keeps the
 value out of error messages, the error's `value` attribute (`"***"`) and the exception
 chain, so even an uncaught traceback does not show it. A `Secret` prints as `***` in
 `str`, `repr`, f-strings and dataclass reprs; call `.reveal()` where the real value is
-needed. It compares in constant time and refuses to be pickled. `secret=True` alone only
-protects errors; annotate the field as `Secret` to keep it out of the dataclass repr too.
+needed. Equality uses `hmac.compare_digest` on UTF-8 bytes; it does not hide
+their length. A `Secret` refuses to be pickled. `secret=True` alone only protects errors; annotate the field as `Secret` to keep it out of the dataclass repr too.
 
 ## Prefixes, empty values and presence
 
@@ -124,7 +124,7 @@ cfg = Env({"PORT": "9090"})  # any mapping instead of os.environ
 - **Values** are always strings; there is no `None` in the environment. A variable can
   be set to `""`, which is different from unset unless you pass `empty_is_unset=True`.
 - **Length**: on Windows `os.environ` refuses an entry whose `NAME=value` is longer
-  than 32,767 characters, although a child process can receive longer values through
+  than 32,767 UTF-16 code units, although a child process can receive longer values through
   `subprocess` `env=`. `load_dotenv` checks this up front and raises `DotenvError`.
 
 ## `.env` files
@@ -137,8 +137,8 @@ load_dotenv(".env", override=True)  # the file wins
 values = read_dotenv(".env")  # dict, environment untouched
 ```
 
-The supported syntax is a subset of python-dotenv 1.x, tested line by line against
-python-dotenv itself:
+The common syntax is tested line by line against python-dotenv. For a comment
+immediately after the equals sign, see the version difference in the guide:
 
 | syntax | result |
 | --- | --- |
@@ -196,33 +196,34 @@ envread: 2 of 4 variables failed
 ```
 
 `check` exits 0 when every variable is valid and 1 otherwise, so it gates a deploy
-script directly. Values are printed only with `--show-values`, and secrets never are.
-`--prefix`, `--env-file` and `--empty-is-unset` work on both commands; `--quiet` gives
-an exit code only. Errors go to stderr with exit code 1. `python -m envread` works the same
-as the `envread` script.
+script directly. Successful values appear only with `--show-values`; marked
+secrets never appear in check reports. Validation errors may show rejected
+values that were not marked secret. Use `check --quiet` for the validation
+exit code without a report. Configuration errors such as an unreadable spec
+still produce a diagnostic.
+
+`get --secret` masks the value in errors but prints a successful result.
+`--prefix`, `--env-file` and `--empty-is-unset` work on both commands.
+`python -m envread` works the same as the `envread` script.
 
 ## Errors
 
 `MissingEnvError` is also a `KeyError`; `InvalidEnvError`, `EnvValidationError` and
 `DotenvError` are also `ValueError`s; all of them derive from `EnvError`.
 
-## Why
+## Why use it?
 
-Reading config from the environment is a one-liner until you want the value typed, a
-missing variable to fail loudly, every failure reported in one go, secrets kept out of
-logs, and your type checker to agree with all of it. The existing options each give up
-one of those or pull in dependencies: `environs` needs `marshmallow` and
-`python-dotenv`, `environ-config` is built on `attrs`, `pydantic-settings` pulls in
-`pydantic-core`, and `typenv` depends on `python-dotenv` and has not shipped since 2021.
+`os.environ` returns strings; `Env` reads an integer, duration, decimal or
+list in the same call as the lookup. A mapping can stand in for the process
+environment, so a test does not need to change the machine configuration.
+Choose python-dotenv instead when you need its full file grammar.
 
-`envread` has no runtime dependencies, ships `py.typed`, and uses `@overload` so
-`env.int("X")` is `int` and `env.int("X", None)` is `int | None` with no casts. Reach
-for it when you want typed environment access and a deploy-time check without adding a
-settings framework to the project.
+See the [guide](https://github.com/JaviLianes8/envread/blob/main/GUIDE.md) and
+[release notes](https://github.com/JaviLianes8/envread/blob/main/CHANGELOG.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/JaviLianes8/envread/blob/main/LICENSE).
 
 ## Links
 
