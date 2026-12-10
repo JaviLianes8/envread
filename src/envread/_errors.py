@@ -37,7 +37,7 @@ class MissingEnvError(EnvError, KeyError):
     def __init__(self, name: str) -> None:
         self.name = name
         # KeyError.__str__ quotes its argument, so build the message on Exception.
-        Exception.__init__(self, f"required environment variable {name!r} is not set")
+        Exception.__init__(self, f"required environment variable {_shown(name)} is not set")
 
     def __str__(self) -> str:
         return str(self.args[0])
@@ -71,7 +71,7 @@ class InvalidEnvError(EnvError, ValueError):
         suffix = f": {self.reason}" if self.reason else ""
         # The message without the variable name, for reports that already show it.
         self.detail = f"not a valid {type_name}: {shown}{suffix}"
-        super().__init__(f"environment variable {name!r} is {self.detail}")
+        super().__init__(f"environment variable {_shown(name)} is {self.detail}")
 
     def masked(self) -> InvalidEnvError:
         """Return a copy of this error that hides the value."""
@@ -84,7 +84,7 @@ class InvalidEnvError(EnvError, ValueError):
         result.detail = f"not a valid {self.type_name}: {MASK}"
         if result.reason:
             result.detail += f": {result.reason}"
-        result.args = (f"environment variable {self.name!r} is {result.detail}",)
+        result.args = (f"environment variable {_shown(self.name)} is {result.detail}",)
         return result
 
 

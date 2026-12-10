@@ -55,9 +55,8 @@ def _line(words: list[str]) -> VarSpec:
     if len(words) < 2:
         raise SpecError("expected NAME TYPE [optional] [secret]")
     name, token, *flags = words
-    unknown = [flag for flag in flags if flag not in _FLAGS]
-    if unknown:
-        raise SpecError(f"unknown flag {unknown[0]!r}; expected optional or secret")
+    if any(flag not in _FLAGS for flag in flags):
+        raise SpecError("unknown flag; expected optional or secret")
     parser: Parser
     if token == "secret":
         parser, type_name = parse_secret, "secret"

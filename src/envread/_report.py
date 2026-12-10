@@ -53,7 +53,7 @@ def _detail(outcome: Outcome, show_values: bool) -> str:
 
 
 def render_text(outcomes: Sequence[Outcome], show_values: bool) -> str:
-    width = max((len(outcome.full_name) for outcome in outcomes), default=0)
+    width = min(80, max((len(outcome.full_name) for outcome in outcomes), default=0))
     lines = [
         f"{outcome.status:<8} {outcome.full_name:<{width}}  {_detail(outcome, show_values)}"
         for outcome in outcomes

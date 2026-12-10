@@ -13,7 +13,8 @@ names and signatures. Installed packages still have no runtime dependencies.
 - Omit caller-supplied diagnostic reasons from masked errors.
 - Read bounded UTF-8 configuration files and report invalid encoding by line.
 - Exit 1 cleanly on failed or unavailable output, including help and version.
-- Omit unknown arguments from usage errors.
+- Omit unknown arguments and spec flags from diagnostics. Abbreviate long names in
+  error messages and cap text-table padding without changing report fields.
 - Refuse a null in a name or selected value before writing any assignments.
 - Count Windows environment entries in UTF-16 code units.
 - Compare Secret values even when a Python string contains an unpaired surrogate.
