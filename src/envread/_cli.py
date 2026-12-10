@@ -50,6 +50,12 @@ module:Class is imported with the current directory added to the import path.
 
 
 class _Parser(argparse.ArgumentParser):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        # Argparse 3.14 otherwise probes stdout even when the caller has closed it.
+        if sys.version_info >= (3, 14) and (sys.stdout is None or sys.stdout.closed):
+            kwargs["color"] = False
+        super().__init__(*args, **kwargs)
+
     def _print_message(self, message: str, file: SupportsWrite[str] | None = None) -> None:
         if message:
             if file is None or file is sys.stderr:
