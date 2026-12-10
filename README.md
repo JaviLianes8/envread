@@ -1,5 +1,7 @@
 # envread
 
+[![Lianes8 Certified](https://lianes8studio.com/certified/lianes8-certified-badge.svg)](https://lianes8studio.com/certified)
+
 Typed reader for environment variables with mypy-inferred return types, settings
 dataclasses, `.env` files and a checker CLI. Zero dependencies.
 
