@@ -41,8 +41,10 @@ spec file format (one variable per line, # starts a comment):
   LOG_LEVEL     choice:debug,info,warning
   HOSTS         list:;
 
-check exits 0 when every variable is valid and 1 otherwise; values are only printed
-with --show-values, and secrets never are. Errors go to stderr with exit code 1.
+check exits 0 when every variable is valid and 1 otherwise. Successful values
+are only shown with --show-values; failed values may appear in diagnostics.
+Marked secrets are never shown in check reports. Only check supports --quiet.
+get --secret masks errors, but a successful get still prints its result.
 module:Class is imported with the current directory added to the import path.
 """
 
@@ -57,9 +59,28 @@ class _Parser(argparse.ArgumentParser):
             else:
                 file.write(message)
 
+    def print_help(self, file: SupportsWrite[str] | None = None) -> None:
+        if file is None:
+            stdout(self.format_help())
+        else:
+            self._print_message(self.format_help(), file)
+
     def error(self, message: str) -> NoReturn:
-        self.print_usage(sys.stderr)
-        self.exit(1, f"{self.prog}: invalid arguments; use --help for the accepted options\n")
+        hint = f"{self.prog}: invalid arguments; use --help for the accepted options\n"
+        write(sys.stderr, self.format_usage() + hint)
+        self.exit(1)
+
+
+class _Version(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: str | Sequence[Any] | None,
+        option_string: str | None = None,
+    ) -> NoReturn:
+        stdout(f"envread {__version__}\n")
+        parser.exit()
 
 
 def _common(parser: argparse.ArgumentParser) -> None:
@@ -77,7 +98,9 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version=f"envread {__version__}")
+    parser.add_argument(
+        "--version", action=_Version, nargs=0, help="show the program version and exit"
+    )
     commands = parser.add_subparsers(dest="command", required=True, parser_class=_Parser)
     check = commands.add_parser(
         "check",
@@ -88,7 +111,11 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("target", help="a spec file path, or module:Class for a dataclass")
     _common(check)
     check.add_argument("--format", choices=("text", "json"), default="text")
-    check.add_argument("--show-values", action="store_true", help="print values (not secrets)")
+    check.add_argument(
+        "--show-values",
+        action="store_true",
+        help="show successful values that are not marked secret",
+    )
     check.add_argument("--quiet", "-q", action="store_true", help="print nothing, exit code only")
     get = commands.add_parser(
         "get",
@@ -99,7 +126,9 @@ def build_parser() -> argparse.ArgumentParser:
     get.add_argument("name", help="the variable name (without --prefix)")
     get.add_argument("--type", default="str", help=f"one of {TYPE_HELP} (default str)")
     get.add_argument("--default", help="value to use when the variable is unset")
-    get.add_argument("--secret", action="store_true", help="never show the value in errors")
+    get.add_argument(
+        "--secret", action="store_true", help="mask errors; a successful result is still printed"
+    )
     _common(get)
     return parser
 
@@ -134,7 +163,11 @@ def _check(args: argparse.Namespace) -> int:
         if report:
             stdout(report + "\n")
         if args.format == "text":
-            write(sys.stderr if failed else sys.stdout, f"envread: {summary(outcomes)}\n")
+            line = f"envread: {summary(outcomes)}\n"
+            if failed:
+                write(sys.stderr, line)
+            else:
+                stdout(line)
     return 1 if failed else 0
 
 

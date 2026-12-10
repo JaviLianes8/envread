@@ -13,8 +13,8 @@ class Secret:
 
     ``str()``, ``repr()``, ``format()`` and f-strings all show ``***``, so a settings
     object that holds a ``Secret`` can be printed or logged without leaking it.
-    Equality compares the hidden values in constant time. Pickling is refused, so the
-    value cannot slip into a cache or a queue by accident.
+    Equality uses ``hmac.compare_digest`` on UTF-8 bytes; it does not hide the length.
+    Pickling is refused, so the value cannot slip into a cache or a queue by accident.
 
     >>> token = Secret("hunter2")
     >>> token

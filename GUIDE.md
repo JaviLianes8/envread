@@ -58,5 +58,6 @@ The string parser accepts up to 16,777,216 characters. Invalid UTF-8 produces a
 line-numbered diagnostic without repeating bytes from the file.
 
 The CLI exits 1 quietly if its output consumer goes away. Other output errors
-return 1 with a diagnostic on stderr when it is available. Usage errors do
+and unavailable or closed streams return 1, with a diagnostic on stderr when
+it is available. Help and version are never sent to stderr as a fallback. Usage errors do
 not repeat unrecognized arguments.

@@ -23,7 +23,7 @@ timeout = env.duration("TIMEOUT", None)  # "90", "250ms", "1h30m" -> timedelta
 api_key = env.secret("API_KEY")  # Secret: prints as ***
 ```
 
-Every getter takes the same arguments and the static type follows the call:
+Getters share the same default and required rules. The static type follows the call:
 
 | call | type | when unset |
 | --- | --- | --- |
@@ -98,12 +98,12 @@ so `var()` is treated like `field()`.
 
 ## Secrets
 
-`secret=True` on any getter, `var(secret=True)`, or a `Secret` annotation keeps the
+`secret=True` on getters that accept it, `var(secret=True)`, or a `Secret` annotation keeps the
 value out of error messages, the error's `value` attribute (`"***"`) and the exception
 chain, so even an uncaught traceback does not show it. A `Secret` prints as `***` in
 `str`, `repr`, f-strings and dataclass reprs; call `.reveal()` where the real value is
-needed. It compares in constant time and refuses to be pickled. `secret=True` alone only
-protects errors; annotate the field as `Secret` to keep it out of the dataclass repr too.
+needed. Equality uses `hmac.compare_digest` on UTF-8 bytes; it does not hide
+their length. A `Secret` refuses to be pickled. `secret=True` alone only protects errors; annotate the field as `Secret` to keep it out of the dataclass repr too.
 
 ## Prefixes, empty values and presence
 
@@ -196,10 +196,14 @@ envread: 2 of 4 variables failed
 ```
 
 `check` exits 0 when every variable is valid and 1 otherwise, so it gates a deploy
-script directly. Values are printed only with `--show-values`, and secrets never are.
-`--prefix`, `--env-file` and `--empty-is-unset` work on both commands; `--quiet` gives
-an exit code only. Errors go to stderr with exit code 1. `python -m envread` works the same
-as the `envread` script.
+script directly. Successful values appear only with `--show-values`; marked
+secrets never appear in check reports. Validation errors may show rejected
+values that were not marked secret. Use `check --quiet` for the validation
+exit code without a report.
+
+`get --secret` masks the value in errors but prints a successful result.
+`--prefix`, `--env-file` and `--empty-is-unset` work on both commands.
+`python -m envread` works the same as the `envread` script.
 
 ## Errors
 

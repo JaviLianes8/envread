@@ -11,31 +11,39 @@ from typing import TextIO
 
 
 class OutputFailure(Exception):
-    def __init__(self, stream: TextIO, cause: OSError) -> None:
+    def __init__(self, stream: TextIO | None, cause: OSError, *, standard_output: bool) -> None:
         self.stream = stream
         self.cause = cause
+        self.standard_output = standard_output
 
 
-def write(stream: TextIO, text: str) -> None:
+def write(stream: TextIO | None, text: str, *, standard_output: bool = False) -> None:
+    if stream is None or stream.closed:
+        description = (
+            "standard output is unavailable" if standard_output else "stderr is unavailable"
+        )
+        raise OutputFailure(stream, OSError(description), standard_output=standard_output)
     try:
         stream.write(text)
         stream.flush()
     except OSError as error:
-        raise OutputFailure(stream, error) from None
+        raise OutputFailure(stream, error, standard_output=standard_output) from None
 
 
 def stdout(text: str) -> None:
-    write(sys.stdout, text)
+    write(sys.stdout, text, standard_output=True)
 
 
-def _descriptor(stream: TextIO) -> int | None:
+def _descriptor(stream: TextIO | None) -> int | None:
+    if stream is None or stream.closed:
+        return None
     try:
         return stream.fileno()
     except (AttributeError, OSError, ValueError):
         return None
 
 
-def _discard(stream: TextIO, fd: int | None) -> None:
+def _discard(stream: TextIO | None, fd: int | None) -> None:
     if fd is None or not (
         (stream is sys.__stdout__ and fd == 1) or (stream is sys.__stderr__ and fd == 2)
     ):
@@ -52,9 +60,9 @@ def finish_failure(error: OutputFailure) -> int:
         with suppress(OSError):
             closed = stat.S_ISFIFO(os.fstat(fd).st_mode)
     _discard(stream, fd)
-    if not closed and stream is not sys.stderr:
+    if not closed and error.standard_output:
         try:
-            write(sys.stderr, f"envread: output failed: {cause.strerror or 'write error'}\n")
+            write(sys.stderr, f"envread: output failed: {cause.strerror or str(cause)}\n")
         except OutputFailure as secondary:
             _discard(secondary.stream, _descriptor(secondary.stream))
     return 1
