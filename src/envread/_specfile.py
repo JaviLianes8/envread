@@ -8,10 +8,9 @@ default), or ``choice:A,B,C`` (exactly one of the listed words).
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from ._check import VarSpec
 from ._parsers import parse_list
+from ._textfile import read_text
 from ._types import NAMED, Parser, choice_parser, parse_secret
 
 TYPE_HELP = "str, int, float, bool, decimal, path, duration, json, list[:SEP], choice:A,B"
@@ -35,7 +34,7 @@ def parse_type(token: str) -> tuple[Parser, str]:
         return choice_parser(choices), "choice"
     if not argument and kind in NAMED:
         return NAMED[kind], kind
-    raise SpecError(f"unknown type {token!r}; expected one of {TYPE_HELP}")
+    raise SpecError(f"unknown type; expected one of {TYPE_HELP}")
 
 
 def parse_spec(text: str, source: str = "spec") -> list[VarSpec]:
@@ -75,4 +74,4 @@ def _line(words: list[str]) -> VarSpec:
 
 
 def read_spec(path: str) -> list[VarSpec]:
-    return parse_spec(Path(path).read_text(encoding="utf-8-sig"), path)
+    return parse_spec(read_text(path), path)

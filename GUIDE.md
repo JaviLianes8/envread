@@ -52,3 +52,11 @@ python-dotenv 1.2.4. Version 1.1.1 read that second spelling as `#note`.
 
 A value has a limit of 1,048,576 characters after expansion. A file can assign
 8,388,608 key and value characters in total, counting repeated assignments.
+
+Dotenv and plain-text spec files accept UTF-8, with or without a BOM, up to 16 MiB.
+The string parser accepts up to 16,777,216 characters. Invalid UTF-8 produces a
+line-numbered diagnostic without repeating bytes from the file.
+
+The CLI exits 1 quietly if its output consumer goes away. Other output errors
+return 1 with a diagnostic on stderr when it is available. Usage errors do
+not repeat unrecognized arguments.

@@ -17,10 +17,10 @@ import os
 import re
 import sys
 from collections.abc import Mapping
-from pathlib import Path
 
 from ._dotenv_value import Expand, parse_value
 from ._errors import DotenvError
+from ._textfile import MAX_INPUT, read_text
 
 _LINE = re.compile(r"\s*(?:export\s+)?(?P<key>[^=#\s'\"]+)\s*(?:=(?P<rest>.*))?")
 _WINDOWS_MAX = 32767
@@ -50,6 +50,8 @@ def _entries(text: str, path: str | None) -> list[tuple[int, str, str, bool]]:
 def _resolve(
     text: str, path: str | None, environ: Mapping[str, str], file_first: bool
 ) -> dict[str, str]:
+    if len(text) > MAX_INPUT:
+        raise DotenvError("input exceeds 16777216 characters", 1, path)
     values: dict[str, str] = {}
     total = 0
     for number, key, raw, expandable in _entries(text, path):
@@ -84,6 +86,7 @@ def read_dotenv(
 ) -> dict[str, str]:
     """Read and parse a UTF-8 ``.env`` file without touching the environment.
 
+    >>> from pathlib import Path
     >>> from tempfile import TemporaryDirectory
     >>> with TemporaryDirectory() as tmp:
     ...     cfg = Path(tmp) / "settings.txt"
@@ -91,13 +94,14 @@ def read_dotenv(
     ...     read_dotenv(cfg, environ={})
     {'COUNT': '2'}
     """
-    text = Path(path).read_text(encoding="utf-8-sig")
+    text = read_text(path)
     return _resolve(text, os.fspath(path), os.environ if environ is None else environ, True)
 
 
 def load_dotenv(path: str | os.PathLike[str], *, override: bool = False) -> dict[str, str]:
     """Copy the variables of a ``.env`` file into ``os.environ``; return what was set.
 
+    >>> from pathlib import Path
     >>> from tempfile import TemporaryDirectory
     >>> from unittest.mock import patch
     >>> with TemporaryDirectory() as tmp, patch.object(os, "environ", {}):
@@ -112,7 +116,7 @@ def load_dotenv(path: str | os.PathLike[str], *, override: bool = False) -> dict
     environment, so it raises :class:`DotenvError` before anything is written.
     """
     name = os.fspath(path)
-    text = Path(path).read_text(encoding="utf-8-sig")
+    text = read_text(path)
     values = _resolve(text, name, os.environ, override)
     lines = {key: number for number, key, *_ in _entries(text, name)}
     chosen: dict[str, str] = {}
@@ -134,5 +138,5 @@ def load_dotenv(path: str | os.PathLike[str], *, override: bool = False) -> dict
 
 def read_layer(path: str | os.PathLike[str]) -> dict[str, str]:
     """Parse a file the way :func:`load_dotenv` would see it, without writing anything."""
-    text = Path(path).read_text(encoding="utf-8-sig")
+    text = read_text(path)
     return _resolve(text, os.fspath(path), os.environ, False)

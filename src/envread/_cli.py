@@ -9,17 +9,21 @@ import sys
 from collections import ChainMap
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import TYPE_CHECKING, Any, NoReturn
 
 from ._check import VarSpec, evaluate, evaluate_one
 from ._dotenv import read_layer
 from ._env import Env
 from ._errors import EnvError
+from ._output import OutputFailure, finish_failure, stdout, write
 from ._reader import parse_value
 from ._report import canonical, render_json, render_text, summary
 from ._settings import specs_for
 from ._specfile import TYPE_HELP, SpecError, parse_type, read_spec
 from ._version import __version__
+
+if TYPE_CHECKING:
+    from _typeshed import SupportsWrite
 
 EPILOG = """\
 examples:
@@ -44,9 +48,18 @@ module:Class is imported with the current directory added to the import path.
 
 
 class _Parser(argparse.ArgumentParser):
+    def _print_message(self, message: str, file: SupportsWrite[str] | None = None) -> None:
+        if message:
+            if file is None or file is sys.stderr:
+                write(sys.stderr, message)
+            elif file is sys.stdout:
+                stdout(message)
+            else:
+                file.write(message)
+
     def error(self, message: str) -> NoReturn:
         self.print_usage(sys.stderr)
-        self.exit(1, f"{self.prog}: error: {message}\n")
+        self.exit(1, f"{self.prog}: invalid arguments; use --help for the accepted options\n")
 
 
 def _common(parser: argparse.ArgumentParser) -> None:
@@ -119,9 +132,9 @@ def _check(args: argparse.Namespace) -> int:
         render = render_json if args.format == "json" else render_text
         report = render(outcomes, args.show_values)
         if report:
-            print(report)
+            stdout(report + "\n")
         if args.format == "text":
-            print(f"envread: {summary(outcomes)}", file=sys.stderr if failed else sys.stdout)
+            write(sys.stderr if failed else sys.stdout, f"envread: {summary(outcomes)}\n")
     return 1 if failed else 0
 
 
@@ -134,18 +147,26 @@ def _get(args: argparse.Namespace) -> int:
     value = outcome.value
     if outcome.status == "unset":
         value = parse_value(parser, f"--default for {outcome.full_name}", args.default, args.secret)
-    print("\n".join(value) if isinstance(value, list) else canonical(value))
+    text = "\n".join(value) if isinstance(value, list) else canonical(value)
+    stdout(text + "\n")
     return 0
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the command line interface and return the process exit code."""
+def _run(argv: Sequence[str] | None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return _check(args) if args.command == "check" else _get(args)
     except (EnvError, SpecError, TypeError, ImportError, AttributeError, OSError) as exc:
-        print(f"envread: {exc}", file=sys.stderr)
+        write(sys.stderr, f"envread: {exc}\n")
         return 1
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the command line interface and return the process exit code."""
+    try:
+        return _run(argv)
+    except OutputFailure as error:
+        return finish_failure(error)
 
 
 if __name__ == "__main__":  # pragma: no cover
