@@ -17,7 +17,7 @@ def test_missing_name_is_short_in_text_but_intact_in_the_error() -> None:
         Env({}).str(name)
     assert caught.value.name == name
     assert len(str(caught.value)) < 220
-    assert "_TAIL" not in str(caught.value)
+    assert "LONG_XXXXXXXX" in str(caught.value) and "_TAIL" not in str(caught.value)
 
 
 @pytest.mark.parametrize("secret", [False, True])
@@ -28,7 +28,7 @@ def test_invalid_name_is_short_in_text_but_intact_in_the_error(secret: bool) -> 
     assert caught.value.name == name
     assert caught.value.value == ("***" if secret else "sample-value")
     assert len(str(caught.value)) < 220
-    assert "_TAIL" not in str(caught.value)
+    assert "LONG_XXXXXXXX" in str(caught.value) and "_TAIL" not in str(caught.value)
     assert ("sample-value" in str(caught.value)) is not secret
 
 

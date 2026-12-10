@@ -10,8 +10,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Literal, Union, get_args, get_origin
 
+from ._diagnostics import excerpt
 from ._duration import parse_duration
-from ._errors import InvalidEnvError
+from ._errors import InvalidEnvError, safe_invalid
 from ._parsers import (
     parse_bool,
     parse_choice,
@@ -58,7 +59,7 @@ def split_parser(item: Parser, separator: str, kind: Callable[[list[Any]], Any])
                 # The reason must never quote the item: masking keeps the reason.
                 why = f"item {index} is not a valid {exc.type_name}"
                 why += f" ({exc.reason})" if exc.reason else ""
-                raise InvalidEnvError(name, raw, "list", why) from None
+                raise safe_invalid(name, raw, "list", why) from None
         return kind(values)
 
     return parse
@@ -71,7 +72,7 @@ def choice_parser(choices: tuple[str, ...]) -> Parser:
 def _json_object(name: str, raw: str) -> dict[str, Any]:
     value = parse_json(name, raw)
     if not isinstance(value, dict):
-        raise InvalidEnvError(name, raw, "JSON object", "expected a JSON object")
+        raise safe_invalid(name, raw, "JSON object", "expected a JSON object")
     return value
 
 
@@ -107,4 +108,6 @@ def resolve(annotation: Any, separator: str) -> tuple[Parser, str]:
             item, item_name = SCALARS[args[0]]
             kind: Callable[[list[Any]], Any] = list if origin is list else tuple
             return split_parser(item, separator, kind), f"{origin.__name__}[{item_name}]"
-    raise TypeError(f"envread cannot read a field annotated {annotation!r} from a string")
+    raise TypeError(
+        f"envread cannot read a field annotated {excerpt(repr(annotation))} from a string"
+    )

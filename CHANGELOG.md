@@ -15,6 +15,8 @@ names and signatures. Installed packages still have no runtime dependencies.
 - Exit 1 cleanly on failed or unavailable output, including help and version.
 - Omit unknown arguments and spec flags from diagnostics. Abbreviate long names in
   error messages and cap text-table padding without changing report fields.
+- Keep diagnostic fragments bounded and on one line; handle output encoding failures.
+- Keep input-derived choices out of errors for values marked secret.
 - Refuse a null in a name or selected value before writing any assignments.
 - Count Windows environment entries in UTF-16 code units.
 - Compare Secret values even when a Python string contains an unpaired surrogate.

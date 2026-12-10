@@ -199,7 +199,8 @@ envread: 2 of 4 variables failed
 script directly. Successful values appear only with `--show-values`; marked
 secrets never appear in check reports. Validation errors may show rejected
 values that were not marked secret. Use `check --quiet` for the validation
-exit code without a report.
+exit code without a report. Configuration errors such as an unreadable spec
+still produce a diagnostic.
 
 `get --secret` masks the value in errors but prints a successful result.
 `--prefix`, `--env-file` and `--empty-is-unset` work on both commands.

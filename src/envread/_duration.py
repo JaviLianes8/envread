@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import timedelta
 
-from ._errors import InvalidEnvError
+from ._errors import safe_invalid
 
 _UNITS = {
     "ms": 0.001,
@@ -30,7 +30,7 @@ def parse_duration(name: str, raw: str) -> timedelta:
     try:
         return timedelta(seconds=float(text)) if _is_number(text) else _parse_parts(text)
     except (ValueError, OverflowError):
-        raise InvalidEnvError(name, raw, "duration", _REASON) from None
+        raise safe_invalid(name, raw, "duration", _REASON) from None
 
 
 def _is_number(text: str) -> bool:

@@ -9,6 +9,8 @@ import sys
 from contextlib import suppress
 from typing import TextIO
 
+from ._diagnostics import excerpt
+
 
 class OutputFailure(Exception):
     def __init__(self, stream: TextIO | None, cause: OSError, *, standard_output: bool) -> None:
@@ -26,6 +28,9 @@ def write(stream: TextIO | None, text: str, *, standard_output: bool = False) ->
     try:
         stream.write(text)
         stream.flush()
+    except UnicodeEncodeError:
+        cause = OSError("cannot encode text for the output stream")
+        raise OutputFailure(stream, cause, standard_output=standard_output) from None
     except OSError as error:
         raise OutputFailure(stream, error, standard_output=standard_output) from None
 
@@ -62,7 +67,7 @@ def finish_failure(error: OutputFailure) -> int:
     _discard(stream, fd)
     if not closed and error.standard_output:
         try:
-            write(sys.stderr, f"envread: output failed: {cause.strerror or str(cause)}\n")
+            write(sys.stderr, f"envread: output failed: {excerpt(cause.strerror or str(cause))}\n")
         except OutputFailure as secondary:
             _discard(secondary.stream, _descriptor(secondary.stream))
     return 1

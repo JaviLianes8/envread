@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any, TypeVar, get_type_hints
 
 from ._check import VarSpec, evaluate
+from ._diagnostics import excerpt
 from ._env import Env, env
 from ._errors import EnvValidationError
 from ._reader import MISSING
@@ -59,11 +60,13 @@ def var(
 def specs_for(cls: type[Any]) -> list[VarSpec]:
     """Build one spec per init field of the dataclass ``cls``."""
     if not (isinstance(cls, type) and dataclasses.is_dataclass(cls)):
-        raise TypeError(f"expected a dataclass type, got {cls!r}")
+        raise TypeError(f"expected a dataclass type, got {excerpt(repr(cls))}")
     try:
         hints = get_type_hints(cls)
     except NameError as exc:
-        raise TypeError(f"cannot resolve the annotations of {cls.__qualname__}: {exc}") from None
+        raise TypeError(
+            f"cannot resolve the annotations of {excerpt(cls.__qualname__)}: {excerpt(str(exc))}"
+        ) from None
     return [_spec(field, hints[field.name]) for field in dataclasses.fields(cls) if field.init]
 
 

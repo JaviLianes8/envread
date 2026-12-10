@@ -9,6 +9,7 @@ default), or ``choice:A,B,C`` (exactly one of the listed words).
 from __future__ import annotations
 
 from ._check import VarSpec
+from ._diagnostics import excerpt
 from ._parsers import parse_list
 from ._textfile import read_text
 from ._types import NAMED, Parser, choice_parser, parse_secret
@@ -47,7 +48,7 @@ def parse_spec(text: str, source: str = "spec") -> list[VarSpec]:
         try:
             specs.append(_line(words))
         except SpecError as exc:
-            raise SpecError(f"{source}:{number}: {exc}") from None
+            raise SpecError(f"{excerpt(source, 180)}:{number}: {excerpt(str(exc))}") from None
     return specs
 
 

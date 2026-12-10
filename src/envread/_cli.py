@@ -13,6 +13,7 @@ from typing import Any
 
 from ._arguments import build_parser
 from ._check import VarSpec, evaluate, evaluate_one
+from ._diagnostics import excerpt, quoted
 from ._dotenv import read_layer
 from ._env import Env
 from ._errors import EnvError
@@ -35,7 +36,7 @@ def _specs(target: str) -> list[VarSpec]:
         return read_spec(target)
     module_name, colon, attr = target.partition(":")
     if not colon or not module_name or not attr:
-        raise SpecError(f"{target!r} is neither a spec file nor module:Class")
+        raise SpecError(f"{quoted(target)} is neither a spec file nor module:Class")
     if os.getcwd() not in sys.path:
         sys.path.insert(0, os.getcwd())
     obj: Any = importlib.import_module(module_name)
@@ -80,7 +81,7 @@ def _run(argv: Sequence[str] | None) -> int:
     try:
         return _check(args) if args.command == "check" else _get(args)
     except (EnvError, SpecError, TypeError, ImportError, AttributeError, OSError) as exc:
-        write(sys.stderr, f"envread: {exc}\n")
+        write(sys.stderr, f"envread: {excerpt(str(exc), 500)}\n")
         return 1
 
 

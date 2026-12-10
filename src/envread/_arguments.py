@@ -121,7 +121,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="show successful values that are not marked secret",
     )
-    check.add_argument("--quiet", "-q", action="store_true", help="print nothing, exit code only")
+    check.add_argument(
+        "--quiet",
+        "-q",
+        action="store_true",
+        help="hide validation reports; configuration errors still go to stderr",
+    )
     get = commands.add_parser(
         "get",
         help="print one parsed value",
