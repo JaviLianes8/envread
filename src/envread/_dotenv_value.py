@@ -11,7 +11,7 @@ _TAIL = re.compile(r"\s*(?:#.*)?")
 _SINGLE_ESCAPES = re.compile(r"\\([\\'])")
 _DOUBLE_ESCAPES = re.compile(r"\\([\\'\"abfnrtv])")
 _CONTROL = {"a": "\a", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
-_REFERENCE = re.compile(r"\$\{([^}]*)\}")
+_MAX_VALUE = 1_048_576
 _PLAIN = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?")
 # python-dotenv 1.x expands ${...} inside single quotes while docker compose keeps it
 # literal, so the subset refuses the construct rather than pick one silently.
@@ -24,6 +24,8 @@ def parse_value(rest: str) -> tuple[str, bool]:
     Raises ValueError with a reason that never quotes the value.
     """
     text = rest.lstrip()
+    if len(rest) != len(text) and text.startswith("#"):
+        return "", True
     if text.startswith(("'", '"')):
         quote = text[0]
         match = (_SINGLE if quote == "'" else _DOUBLE).match(text)
@@ -37,7 +39,10 @@ def parse_value(rest: str) -> tuple[str, bool]:
                 raise ValueError(_AMBIGUOUS)
             return _SINGLE_ESCAPES.sub(r"\1", body), False
         return _DOUBLE_ESCAPES.sub(lambda m: _CONTROL.get(m.group(1), m.group(1)), body), True
-    return re.sub(r"\s+#.*", "", text).rstrip(), True
+    for index, character in enumerate(text):
+        if character == "#" and index and text[index - 1].isspace():
+            return text[:index].rstrip(), True
+    return text.rstrip(), True
 
 
 class Expand:
@@ -57,15 +62,30 @@ class Expand:
         return value if value is not None else self._second.get(name)
 
     def expand(self, raw: str) -> str:
-        if "${" not in raw:
-            return raw
-        if raw.count("${") != len(_REFERENCE.findall(raw)):
-            raise ValueError("unterminated ${ reference")
-        return _REFERENCE.sub(self._replace, raw)
+        chunks: list[str] = []
+        size = 0
 
-    def _replace(self, match: re.Match[str]) -> str:
-        inner = _PLAIN.fullmatch(match.group(1))
-        if inner is None:
+        def append(part: str) -> None:
+            nonlocal size
+            size += len(part)
+            if size > _MAX_VALUE:
+                raise ValueError("expanded value exceeds 1048576 characters")
+            chunks.append(part)
+
+        start = 0
+        while (opening := raw.find("${", start)) != -1:
+            append(raw[start:opening])
+            closing = raw.find("}", opening + 2)
+            if closing == -1:
+                raise ValueError("unterminated ${ reference")
+            append(self._replace(raw[opening + 2 : closing]))
+            start = closing + 1
+        append(raw[start:])
+        return "".join(chunks)
+
+    def _replace(self, expression: str) -> str:
+        inner = _PLAIN.fullmatch(expression)
+        if inner is None or "${" in expression:
             raise ValueError("only ${NAME} and ${NAME:-default} references are supported")
         value = self.lookup(inner.group(1))
         if value is not None:

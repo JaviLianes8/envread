@@ -54,3 +54,20 @@ def test_copies_are_the_same_object() -> None:
 def test_attributes_cannot_be_added() -> None:
     with pytest.raises(AttributeError):
         Secret("x").extra = 1  # type: ignore[attr-defined]
+
+
+def test_secret_compares_all_python_strings() -> None:
+    a = chr(0xD800)
+    assert Secret(a) == Secret(a)
+    assert Secret(a) != Secret(chr(0xD801))
+
+
+def test_masked_errors_drop_caller_supplied_reasons() -> None:
+    from envread import InvalidEnvError
+
+    original = InvalidEnvError("X", "synthetic", "config", "text synthetic")
+    hidden = original.masked()
+    assert hidden.value == "***"
+    assert hidden.reason == ""
+    assert "synthetic" not in repr(hidden)
+    assert "synthetic" not in hidden.detail

@@ -110,5 +110,5 @@ def parse_value(parser: Callable[[str, str], T], name: str, raw: str, secret: bo
     try:
         return parser(name, raw)
     except InvalidEnvError as exc:
-        failure = exc.masked()
+        failure = exc._masked_reader_error()
     raise failure

@@ -1,0 +1,20 @@
+[
+  {
+    "file": "dotenv_parser.txt",
+    "url": "https://raw.githubusercontent.com/theskumar/python-dotenv/v1.1.1/src/dotenv/parser.py",
+    "revision": "v1.1.1",
+    "license": "BSD-3-Clause",
+    "size": 5186,
+    "sha256": "4205391f0330336c0caadd2fcfa7474c9e27ccf9b0a91aaf8b8312c9e5627e05",
+    "retrieved": "2026-12-10"
+  },
+  {
+    "file": "cpython_os.txt",
+    "url": "https://raw.githubusercontent.com/python/cpython/v3.13.2/Lib/os.py",
+    "revision": "v3.13.2",
+    "license": "PSF-2.0",
+    "size": 41554,
+    "sha256": "cf83304364b417fd2bd89a99247d4122a70f0696a7a0e932df3856692cf43623",
+    "retrieved": "2026-12-10"
+  }
+]

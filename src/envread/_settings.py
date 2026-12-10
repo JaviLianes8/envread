@@ -34,6 +34,13 @@ def var(
 ) -> Any:
     """Describe how a dataclass field is read; use it where you would use ``field()``.
 
+    >>> from dataclasses import dataclass
+    >>> @dataclass
+    ... class Options:
+    ...     workers: int = var("THREADS", default=2)
+    >>> load(Options, Env({})).workers
+    2
+
     ``name`` overrides the variable name (the field name upper-cased by default; any
     prefix still applies). ``default`` / ``default_factory`` make the field optional,
     ``separator`` splits ``list[...]`` and ``tuple[..., ...]`` fields, and ``secret``
@@ -81,6 +88,13 @@ def _spec(field: dataclasses.Field[Any], annotation: Any) -> VarSpec:
 
 def load(cls: type[T], source: Env | None = None) -> T:
     """Read every field of the dataclass ``cls`` from the environment and build it.
+
+    >>> from dataclasses import dataclass
+    >>> @dataclass
+    ... class Options:
+    ...     workers: int
+    >>> load(Options, Env({"WORKERS": "3"})).workers
+    3
 
     Each field is read from the upper-cased field name (or ``var(name=...)``), with
     the prefix of ``source`` applied (``Env(prefix="APP_")``). A field with a default,

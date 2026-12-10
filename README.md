@@ -124,7 +124,7 @@ cfg = Env({"PORT": "9090"})  # any mapping instead of os.environ
 - **Values** are always strings; there is no `None` in the environment. A variable can
   be set to `""`, which is different from unset unless you pass `empty_is_unset=True`.
 - **Length**: on Windows `os.environ` refuses an entry whose `NAME=value` is longer
-  than 32,767 characters, although a child process can receive longer values through
+  than 32,767 UTF-16 code units, although a child process can receive longer values through
   `subprocess` `env=`. `load_dotenv` checks this up front and raises `DotenvError`.
 
 ## `.env` files
@@ -137,8 +137,8 @@ load_dotenv(".env", override=True)  # the file wins
 values = read_dotenv(".env")  # dict, environment untouched
 ```
 
-The supported syntax is a subset of python-dotenv 1.x, tested line by line against
-python-dotenv itself:
+The common syntax is tested line by line against python-dotenv. For a comment
+immediately after the equals sign, see the version difference in the guide:
 
 | syntax | result |
 | --- | --- |
@@ -206,23 +206,19 @@ as the `envread` script.
 `MissingEnvError` is also a `KeyError`; `InvalidEnvError`, `EnvValidationError` and
 `DotenvError` are also `ValueError`s; all of them derive from `EnvError`.
 
-## Why
+## Why use it?
 
-Reading config from the environment is a one-liner until you want the value typed, a
-missing variable to fail loudly, every failure reported in one go, secrets kept out of
-logs, and your type checker to agree with all of it. The existing options each give up
-one of those or pull in dependencies: `environs` needs `marshmallow` and
-`python-dotenv`, `environ-config` is built on `attrs`, `pydantic-settings` pulls in
-`pydantic-core`, and `typenv` depends on `python-dotenv` and has not shipped since 2021.
+`os.environ` returns strings; `Env` reads an integer, duration, decimal or
+list in the same call as the lookup. A mapping can stand in for the process
+environment, so a test does not need to change the machine configuration.
+Choose python-dotenv instead when you need its full file grammar.
 
-`envread` has no runtime dependencies, ships `py.typed`, and uses `@overload` so
-`env.int("X")` is `int` and `env.int("X", None)` is `int | None` with no casts. Reach
-for it when you want typed environment access and a deploy-time check without adding a
-settings framework to the project.
+See the [guide](https://github.com/JaviLianes8/envread/blob/main/GUIDE.md) and
+[release notes](https://github.com/JaviLianes8/envread/blob/main/CHANGELOG.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/JaviLianes8/envread/blob/main/LICENSE).
 
 ## Links
 
